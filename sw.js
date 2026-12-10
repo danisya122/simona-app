@@ -1,6 +1,10 @@
-try {
-  importScripts('flutter_service_worker.js');
-} catch (_) {}
+self.addEventListener('install', function () {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(self.clients.claim());
+});
 
 self.addEventListener('push', function (event) {
   let data = {};

@@ -120,23 +120,33 @@
         return Notification.permission;
       },
       subscribe: async function(vapidPublicKey) {
-        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-          return null;
+        try {
+          if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            return JSON.stringify({ error: 'Откройте сайт с экрана «Домой» в Safari (iOS 16.4+)' });
+          }
+          var perm = Notification.permission;
+          if (perm !== 'granted') {
+            perm = await Notification.requestPermission();
+          }
+          if (perm !== 'granted') {
+            return JSON.stringify({ error: 'Доступ к уведомлениям не разрешён (' + perm + ')' });
+          }
+          var reg = await navigator.serviceWorker.getRegistration();
+          if (!reg) {
+            reg = await navigator.serviceWorker.register('sw.js');
+          }
+          reg = await navigator.serviceWorker.ready;
+          var sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: _urlBase64ToUint8Array(vapidPublicKey)
+            });
+          }
+          return JSON.stringify({ sub: sub.toJSON() });
+        } catch (e) {
+          return JSON.stringify({ error: String(e) });
         }
-        var perm = Notification.permission;
-        if (perm !== 'granted') {
-          perm = await Notification.requestPermission();
-        }
-        if (perm !== 'granted') return null;
-        var reg = await navigator.serviceWorker.ready;
-        var sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: _urlBase64ToUint8Array(vapidPublicKey)
-          });
-        }
-        return JSON.stringify(sub.toJSON());
       }
     };
     window.addEventListener('flutter-first-frame', function() {
